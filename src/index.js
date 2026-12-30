@@ -28,26 +28,33 @@ app.get("/", (req, res) => {
 
 const ENV = process.env;
 
-// DB Connection - async, non-blocking for server initialization
 const connectDB = async () => {
-    if (!ENV.DB_USER || !ENV.DB_PASSWORD || !ENV.DB_NAME) {
-      console.error("ERROR: Missing MongoDB environment variables.");
-      return;
-    }
+  if (!ENV.DB_USER || !ENV.DB_PASSWORD || !ENV.DB_NAME) {
+    throw new Error("Missing required MongoDB environment variables.");
+  }
 
-    try {
-        await mongoose.connect(
-            `mongodb+srv://${ENV.DB_USER}:${ENV.DB_PASSWORD}@irshadcluster.w5dqwxs.mongodb.net/${ENV.DB_NAME}?retryWrites=true&w=majority&appName=IrshadCluster`
-        );
-        console.log("------Connected to MongoDB----");
-    } catch (err) {
-        console.error("MongoDB connection error:", err);
-    }
+  await mongoose.connect(
+    `mongodb+srv://${ENV.DB_USER}:${ENV.DB_PASSWORD}@irshadcluster.w5dqwxs.mongodb.net/${ENV.DB_NAME}?retryWrites=true&w=majority&appName=IrshadCluster`
+  );
+  console.log("Connected to MongoDB.");
 };
 
-// Start DB connection
-connectDB();
+const databaseConnection = connectDB().then(
+  () => true,
+  (error) => {
+    console.error("MongoDB connection failed:", error.message);
+    return false;
+  }
+);
 
+app.use("/api", async (_req, res, next) => {
+  if (!(await databaseConnection)) {
+    return res.status(503).json({
+      message: "Database unavailable. Check MongoDB configuration and connectivity.",
+    });
+  }
+  next();
+});
 app.use("/api", routes);
 
 // ✅ Export for Vercel serverless function
@@ -55,7 +62,15 @@ export default app;
 
 // ✅ Local server (only runs locally, not on Vercel)
 if (process.env.NODE_ENV !== "production") {
-  app.listen(5000, () => {
-    console.log("Server is running on port 5000");
+  databaseConnection.then((connected) => {
+    if (!connected) {
+      console.error("Backend startup aborted because MongoDB is unavailable.");
+      process.exitCode = 1;
+      return;
+    }
+
+    app.listen(5000, () => {
+      console.log("Server is running on port 5000");
+    });
   });
 }

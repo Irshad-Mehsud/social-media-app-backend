@@ -16,7 +16,11 @@ const createUser = async (userData) => {
   // 1️⃣ Validate user input using Joi
   const { error } = userValidation(userData);
   if (error) {
-    throw new Error(error.details.map((err) => err.message).join(", "));
+    const validationError = new Error(
+      error.details.map((err) => err.message).join(", ")
+    );
+    validationError.statusCode = 400;
+    throw validationError;
   }
 
   const { name, email, password, profilePicture, coverPicture } = userData;
@@ -24,7 +28,9 @@ const createUser = async (userData) => {
   // 2️⃣ Check if user already exists
   const existingUser = await User.findOne({ email });
   if (existingUser) {
-    throw new Error("User already exists");
+    const duplicateError = new Error("User already exists");
+    duplicateError.statusCode = 409;
+    throw duplicateError;
   }
 
   // 3️⃣ Hash password before saving

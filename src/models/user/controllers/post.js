@@ -15,8 +15,14 @@ const postController = async (req, res) => {
         message: "User created successfully",
       });
   } catch (error) {
-    res.status(500).json({ error: error.message });
-    console.error(error);
+    const statusCode = error.statusCode || (error.code === 11000 ? 409 : 500);
+    console.error("User registration failed:", error);
+    res.status(statusCode).json({
+      message:
+        statusCode < 500
+          ? error.message
+          : "Registration failed due to a server error.",
+    });
   }
 };
 
